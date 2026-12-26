@@ -4,6 +4,7 @@ Testing singletask/multitask dataset merging
 import os
 import deepchem as dc
 import numpy as np
+import pytest
 
 
 def test_merge():
@@ -34,6 +35,28 @@ def test_merge():
     second_dataset = dc.data.NumpyDataset(X2, y2)
     merged_dataset = dc.data.NumpyDataset.merge([first_dataset, second_dataset])
     assert len(merged_dataset) == len(first_dataset) + len(second_dataset)
+
+
+def test_merge_numpy_folds(tmp_path):
+    """Task names and label shapes survive merging and reopening folds."""
+    X = np.arange(12).reshape(6, 2)
+    y = np.column_stack((X[:, 0], X[:, 1]**2))
+    folds = [dc.data.NumpyDataset(X[i:i + 3], y[i:i + 3]) for i in (0, 3)]
+
+    dc.data.DiskDataset.merge(folds, merge_dir=str(tmp_path))
+    merged = dc.data.DiskDataset(str(tmp_path))
+
+    np.testing.assert_array_equal(merged.get_task_names(), [0, 1])
+    np.testing.assert_array_equal(merged.y, y)
+    assert merged.get_shape()[1] == y.shape
+
+
+def test_merge_incompatible_numpy_tasks(tmp_path):
+    """A single-task fold cannot be merged with a two-task fold."""
+    X = np.ones((3, 2))
+    folds = [dc.data.NumpyDataset(X, X[:, 0]), dc.data.NumpyDataset(X, X)]
+    with pytest.raises(ValueError, match="different task specifications"):
+        dc.data.DiskDataset.merge(folds, merge_dir=str(tmp_path))
 
 
 def test_subset():

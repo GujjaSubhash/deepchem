@@ -1981,7 +1981,7 @@ class DiskDataset(Dataset):
         Parameters
         ----------
         datasets: Iterable[Dataset]
-            List of datasets to merge.
+            Datasets to merge, with matching task names in the same order.
         merge_dir: str, optional (default None)
             The new directory path to store the merged DiskDataset.
 
@@ -1999,21 +1999,11 @@ class DiskDataset(Dataset):
         # Protect against generator exhaustion
         datasets = list(datasets)
 
-        # This ensures tasks are consistent for all datasets
-        tasks = []
-        for dataset in datasets:
-            try:
-                tasks.append(dataset.tasks)  # type: ignore
-            except AttributeError:
-                pass
-        if tasks:
-            task_tuples = [tuple(task_list) for task_list in tasks]
-            if len(tasks) < len(datasets) or len(set(task_tuples)) > 1:
+        merge_tasks = datasets[0].get_task_names() if datasets else np.array([])
+        for dataset in datasets[1:]:
+            if not np.array_equal(dataset.get_task_names(), merge_tasks):
                 raise ValueError(
                     'Cannot merge datasets with different task specifications')
-            merge_tasks = tasks[0]
-        else:
-            merge_tasks = []
 
         # determine the shard sizes of the datasets to merge
         shard_sizes = []
